@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Howl's Moving Castle",
+    "rating": null,
+    "liked": false,
+    "poster": "https://a.ltrbxd.com/resized/film-poster/4/9/0/6/2/49062-howl-s-moving-castle-0-1000-0-1500-crop.jpg"
+  },
+  {
+    "title": "Gone Girl",
+    "rating": 5.0,
+    "liked": true,
+    "poster": "https://a.ltrbxd.com/resized/film-poster/1/4/9/8/5/7/149857-gone-girl-0-1000-0-1500-crop.jpg"
+  },
+  {
+    "title": "Challengers",
+    "rating": 5.0,
+    "liked": true,
+    "poster": "https://a.ltrbxd.com/resized/film-poster/8/4/2/3/0/1/842301-challengers-0-1000-0-1500-crop.jpg"
+  },
+  {
+    "title": "Nope",
+    "rating": null,
+    "liked": false,
+    "poster": "https://a.ltrbxd.com/resized/film-poster/6/8/2/5/4/7/682547-nope-0-1000-0-1500-crop.jpg"
+  }
+]

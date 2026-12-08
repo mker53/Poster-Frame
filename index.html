@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bella's Poster Frame</title>
+  <!--
+    PRODUCTION v1 (Dec 8 2026): the plain URL shows the Three Circles view, horizontal.
+    Other views: ?view=slideshow (one poster at a time, monitor standing up), ?view=top4.
+
+    Options (add to the end of the URL, e.g. ...github.io/poster-frame/?rotate=-90&seconds=60):
+      rotate=90 | -90 | 0   which way the frame stands (0 = test on a laptop). Default 90.
+      seconds=30            how long each poster shows. Default 30.
+      title=1               show the film title and year under the poster. Default off.
+      rating=0              hide her star rating (shown by default when the poster has one).
+      handle=0              hide her Letterboxd handle bar; handle=name to show a different one.
+      ticker=1              make the handle scroll across the bottom like a news ticker. Default: still, centered.
+      shuffle=1             random order. Default off (her Letterboxd order).
+
+    "Four Favorites board" (all four at once, with her ratings and handle):
+      view=top4             show the board instead of the slideshow.
+                            Monitor standing up (rotate=90/-90): 2 x 2 grid. Monitor lying flat (rotate=0): one row of 4.
+      heading=text          small heading above the posters. Default "four favorites". heading=0 hides it.
+
+    "Three circles" (monitor lying flat; three films at a time, each in a solid circle):
+      view=trio             orange / green / blue circles, a poster in each, her rating under each.
+                            Moves on to the next 3 films every `seconds` (default 30).
+      source=favorites      use her Four Favorites instead of her recent films (default: recent, with ratings).
+      Defaults to rotate=0 (horizontal). Add rotate=90 only if the monitor stands up.
+  -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none; }
+
+    /* The stage is a portrait box sized to the landscape screen, then turned. */
+    #stage {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 100vh;      /* portrait width  = screen height */
+      height: 100vw;     /* portrait height = screen width  */
+      transform: translate(-50%, -50%) rotate(var(--rot, 90deg));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    #stage.flat { width: 100vw; height: 100vh; }
+
+    .frame { position: relative; flex: 1; width: 100%; }
+    .frame img {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: contain;
+      object-position: 50% 85%;  /* sit the poster close to its caption */
+      opacity: 0;
+      transition: opacity 1.5s ease-in-out;
+    }
+    .frame img.show { opacity: 1; }
+
+    /* Caption under the poster: title (optional) + her rating */
+    /* Fixed height so the poster never jumps in size between films */
+    #caption { flex: none; height: 9vh; text-align: center; padding-top: 1.5vh; overflow: hidden; }
+    body.with-title #caption { height: 13vh; }
+    body.no-caption #caption { display: none; }
+    #caption .t { color: #ddd; font: 500 2.4vh/1.3 Georgia, serif; letter-spacing: .03em; }
+    #caption .t span { color: #888; }
+    #caption .r { margin-top: .6vh; font: 4.2vh/1 Georgia, serif; letter-spacing: .2em; white-space: nowrap; }
+    #caption .star { color: #00c030; }
+    #caption .half { color: #00c030; letter-spacing: 0; }
+    #caption .heart { color: #ff8000; margin-left: .6em; letter-spacing: 0; }
+
+    /* Handle bar pinned to the bottom edge, full width */
+    #handlebar {
+      flex: none; width: 100%; height: 5.5vh; overflow: hidden; white-space: nowrap;
+      border-top: 1px solid #222;
+      display: flex; align-items: center; justify-content: center;
+      color: #888; font: 2vh/1 Helvetica, Arial, sans-serif; letter-spacing: .35em; text-transform: lowercase;
+    }
+    #handlebar:empty { display: none; }
+    #handlebar.ticker { justify-content: flex-start; }
+    #handlebar.ticker .track { display: inline-block; animation: ticker 40s linear infinite; }
+    #handlebar.ticker .track span { padding-right: 6em; }
+    @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    #msg { color: #666; font: 2vh sans-serif; position: absolute; }
+
+    /* ---------- Four Favorites board (?view=top4) ----------
+       --u = 1% of the board's short side, so everything scales with the screen. */
+    #board { display: none; position: absolute; inset: 0; overflow: hidden;
+      background: radial-gradient(ellipse at 50% 45%, #1e252c 0%, #14181c 60%, #0b0e11 100%);
+      flex-direction: column; align-items: center; justify-content: center; }
+    body.top4 #board { display: flex; }
+    body.top4 .frame, body.top4 #caption, body.top4 #handlebar { display: none; }
+
+    /* three soft pools of light (orange, green, blue) behind the posters */
+    #board .glow { position: absolute; border-radius: 50%; filter: blur(calc(var(--u) * 9)); opacity: .45; }
+    #board .g1 { background: #ff8000; } #board .g2 { background: #00e054; } #board .g3 { background: #40bcf4; }
+
+    #board h1 { position: relative; color: #9ab; font: 400 calc(var(--u) * 2.6)/1 Helvetica, Arial, sans-serif;
+      letter-spacing: .5em; text-transform: uppercase; margin-bottom: calc(var(--u) * 5); padding-left: .5em; }
+    #board .grid { position: relative; display: grid; gap: calc(var(--u) * 5) calc(var(--u) * 4); }
+    #board .card { display: flex; flex-direction: column; align-items: center; }
+    #board .card img { display: block; width: var(--pw); height: calc(var(--pw) * 1.5); object-fit: cover;
+      border-radius: calc(var(--u) * 1.2); border: calc(var(--u) * .35) solid #2c3440;
+      box-shadow: 0 calc(var(--u) * 1.5) calc(var(--u) * 4) rgba(0,0,0,.7); background: #222; }
+    #board .stars { height: calc(var(--u) * 4.2); margin-top: calc(var(--u) * 2.2); white-space: nowrap;
+      font: calc(var(--u) * 3.4)/1 Georgia, serif; letter-spacing: .12em; }
+    #board .stars .star, #board .stars .half { color: #00c030; }
+    #board .stars .half { letter-spacing: 0; }
+    #board .stars .heart { color: #ff8000; margin-left: .4em; }
+    #board .plate { position: relative; margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 1.4) calc(var(--u) * 4);
+      border-radius: 999px; background: linear-gradient(#262c33, #1a1f24); border: 1px solid #333c45;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.05);
+      color: #8a96a3; font: calc(var(--u) * 2.2)/1 Helvetica, Arial, sans-serif; letter-spacing: .4em; }
+
+    /* ---------- Three circles (?view=trio) ---------- */
+    #trio { display: none; position: absolute; inset: 0; overflow: hidden; background: #14181c; }
+    body.trio #trio { display: block; }
+    body.trio .frame, body.trio #caption, body.trio #handlebar { display: none; }
+    #trio .circle { position: absolute; border-radius: 50%; }
+    #trio .c0 { background: #ff8000; } #trio .c1 { background: #00e054; } #trio .c2 { background: #40bcf4; }
+    #trio .slot { position: absolute; transition: opacity 1.2s ease-in-out; }
+    #trio .slot img { display: block; width: 100%; height: 100%; object-fit: cover;
+      border-radius: var(--r); border: var(--b) solid #14181c;
+      box-shadow: 0 calc(var(--b) * 3) calc(var(--b) * 8) rgba(0,0,0,.55); background: #222; }
+    #trio .rate { position: absolute; text-align: center; white-space: nowrap; font-family: Georgia, serif;
+      letter-spacing: .12em; transition: opacity 1.2s ease-in-out; }
+    #trio .rate .star, #trio .rate .half { color: #00e054; }
+    #trio .rate .half { letter-spacing: 0; }
+    #trio .rate .heart { color: #ff8000; margin-left: .4em; }
+    #trio .fade { opacity: 0; }
+    #trio .plate { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+      border-radius: 999px; background: linear-gradient(#262c33, #1a1f24); border: 1px solid #333c45;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.6); color: #8a96a3; font-family: Helvetica, Arial, sans-serif; letter-spacing: .4em; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div class="frame">
+      <img id="a" alt="" />
+      <img id="b" alt="" />
+    </div>
+    <div id="caption"></div>
+    <div id="handlebar"></div>
+    <div id="msg">Loading posters…</div>
+    <div id="trio"></div>
+    <div id="board">
+      <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+      <h1 id="heading"></h1>
+      <div class="grid" id="grid"></div>
+      <div class="plate" id="plate"></div>
+    </div>
+  </div>
+
+  <script>
+    var q = new URLSearchParams(location.search);
+    if (!q.get('view')) q.set('view', 'trio');   // PRODUCTION DEFAULT: three circles, horizontal
+    var ROTATE  = parseInt(q.get('rotate') || (q.get('view') === 'trio' ? '0' : '90'), 10);
+    var SECONDS = Math.max(5, parseInt(q.get('seconds') || '30', 10));
+    var SHUFFLE = q.get('shuffle') === '1';
+    var SHOW_TITLE  = q.get('title') === '1';
+    var SHOW_RATING = q.get('rating') !== '0';
+    var HANDLE = q.get('handle') === '0' ? '' : (q.get('handle') || 'b_rosey_');
+    if (SHOW_TITLE) document.body.classList.add('with-title');
+    if (!SHOW_TITLE && !SHOW_RATING && !HANDLE) document.body.classList.add('no-caption');
+
+    var stage = document.getElementById('stage');
+    stage.style.setProperty('--rot', ROTATE + 'deg');
+    if (ROTATE === 0) stage.classList.add('flat');
+
+    var imgs = [document.getElementById('a'), document.getElementById('b')];
+    var captionEl = document.getElementById('caption');
+
+    // Handle bar: still and centered, or scrolling with ?ticker=1
+    (function () {
+      if (!HANDLE) return;
+      var bar = document.getElementById('handlebar');
+      var label = '@' + esc(HANDLE.replace(/^@/, ''));
+      if (q.get('ticker') === '1') {
+        var one = '', i;
+        for (i = 0; i < 8; i++) one += '<span>' + label + '</span>';
+        bar.className = 'ticker';
+        bar.innerHTML = '<div class="track">' + one + one + '</div>';  // two copies loop seamlessly
+      } else {
+        bar.innerHTML = label;
+      }
+    })();
+    var msg = document.getElementById('msg');
+    var posters = [], index = 0, front = 0;
+
+    // Accepts the new format [{title, poster}] or the old format ["url", ...]
+    function normalize(list) {
+      return list.map(function (p) {
+        return typeof p === 'string' ? { title: '', poster: p } : p;
+      }).filter(function (p) { return p && p.poster; });
+    }
+
+    function esc(t) {
+      return String(t).replace(/[&<>\"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c];
+      });
+    }
+
+    // 4.5 -> ★★★★½ in Letterboxd green, plus an orange heart if she liked it
+    function captionHtml(p) {
+      var html = '';
+      if (SHOW_TITLE && p.title) {
+        html += '<div class="t">' + esc(p.title) + (p.year ? ' <span>' + esc(p.year) + '</span>' : '') + '</div>';
+      }
+      if (SHOW_RATING && (p.rating || p.liked)) {
+        var full = Math.floor(p.rating || 0), half = (p.rating || 0) - full >= 0.5;
+        html += '<div class="r">' +
+          (full ? '<span class="star">' + new Array(full + 1).join('★') + '</span>' : '') +
+          (half ? '<span class="half">½</span>' : '') +
+          (p.liked ? '<span class="heart">♥</span>' : '') +
+          '</div>';
+      }
+      return html;
+    }
+
+    function shuffle(a) {
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+
+    function loadPosters() {
+      return fetch('posters.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var list = normalize(data);
+          if (list.length) {
+            var changed = JSON.stringify(list) !== JSON.stringify(posters);
+            posters = SHUFFLE ? shuffle(list) : list;
+            if (changed) index = index % posters.length;
+          }
+        })
+        .catch(function (e) { console.error(e); });   // keep showing what we have
+    }
+
+    // Load the next image in the hidden slot, then crossfade to it.
+    function showNext() {
+      if (!posters.length) return;
+      var p = posters[index];
+      var back = 1 - front;
+      var img = imgs[back];
+      img.onload = function () {
+        msg.style.display = 'none';
+        img.classList.add('show');
+        imgs[front].classList.remove('show');
+        captionEl.innerHTML = captionHtml(p);
+        front = back;
+      };
+      img.onerror = function () { console.warn('Skipped', p.poster); };
+      img.src = p.poster;
+      index = (index + 1) % posters.length;
+    }
+
+    // ---------- Four Favorites board ----------
+    function starsHtml(p) {
+      var full = Math.floor(p.rating || 0), half = (p.rating || 0) - full >= 0.5;
+      return (full ? '<span class="star">' + new Array(full + 1).join('★') + '</span>' : '') +
+             (half ? '<span class="half">½</span>' : '') +
+             (p.liked ? '<span class="heart">♥</span>' : '');
+    }
+
+    function layoutBoard() {
+      // board's own width/height (the stage is turned when the monitor stands up)
+      var w = ROTATE === 0 ? window.innerWidth : window.innerHeight;
+      var h = ROTATE === 0 ? window.innerHeight : window.innerWidth;
+      var u = Math.min(w, h) / 100;
+      var tall = h > w;
+      var grid = document.getElementById('grid');
+      grid.style.gridTemplateColumns = tall ? 'repeat(2, auto)' : 'repeat(4, auto)';
+      // poster width: fill the space left after heading, stars and plate
+      var pw = tall ? Math.min((w - 22 * u) / 2, (h - 52 * u) / 3)
+                    : Math.min((w - 30 * u) / 4, (h - 40 * u) / 1.5);
+      var board = document.getElementById('board');
+      board.style.setProperty('--u', u + 'px');
+      board.style.setProperty('--pw', pw + 'px');
+      // light pools sit behind the posters: down the middle when tall, across when wide
+      var g = board.querySelectorAll('.glow'), size = (tall ? w * 0.62 : h * 0.75);
+      for (var i = 0; i < 3; i++) {
+        g[i].style.width = g[i].style.height = size + 'px';
+        g[i].style.left = (tall ? (w - size) / 2 + (i - 1) * w * 0.12 : (w * (0.22 + i * 0.28)) - size / 2) + 'px';
+        g[i].style.top  = (tall ? (h * (0.22 + i * 0.28)) - size / 2 : (h - size) / 2) + 'px';
+      }
+    }
+
+    function renderBoard(list) {
+      var heading = q.get('heading');
+      document.getElementById('heading').textContent = heading === '0' ? '' : (heading || 'four favorites');
+      document.getElementById('heading').style.display = heading === '0' ? 'none' : '';
+      document.getElementById('plate').innerHTML = HANDLE ? '@' + esc(HANDLE.replace(/^@/, '')) : '';
+      document.getElementById('plate').style.display = HANDLE ? '' : 'none';
+      document.getElementById('grid').innerHTML = list.slice(0, 4).map(function (p) {
+        return '<div class="card"><img src="' + esc(p.poster) + '" alt="' + esc(p.title || '') + '">' +
+               '<div class="stars">' + (SHOW_RATING ? starsHtml(p) : '') + '</div></div>';
+      }).join('');
+      msg.style.display = 'none';
+    }
+
+    function loadBoard() {
+      return fetch('favorites.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) { var l = normalize(data); if (l.length) renderBoard(l); })
+        .catch(function (e) { console.error(e); });
+    }
+
+    // ---------- Three circles ----------
+    function startTrio() {
+      var src = q.get('source') === 'favorites' ? 'favorites.json' : 'posters.json';
+      var el = document.getElementById('trio');
+      var films = [], start = 0, slots = [], rates = [];
+
+      function layout() {
+        var w = ROTATE === 0 ? window.innerWidth : window.innerHeight;
+        var h = ROTATE === 0 ? window.innerHeight : window.innerWidth;
+        var D = Math.min(w * 0.28, h * 0.60);          // circle size
+        var gap = D * 0.06, cy = h * 0.43;
+        var ph = D * 0.80, pw = ph / 1.5;              // poster sits inside its circle
+        el.innerHTML = '';
+        slots = []; rates = [];
+        for (var i = 0; i < 3; i++) {
+          var cx = w / 2 + (i - 1) * (D + gap);
+          var c = document.createElement('div');
+          c.className = 'circle c' + i;
+          c.style.cssText = 'width:' + D + 'px;height:' + D + 'px;left:' + (cx - D / 2) + 'px;top:' + (cy - D / 2) + 'px';
+          el.appendChild(c);
+          var s = document.createElement('div');
+          s.className = 'slot';
+          s.style.cssText = 'width:' + pw + 'px;height:' + ph + 'px;left:' + (cx - pw / 2) + 'px;top:' + (cy - ph / 2) + 'px';
+          s.innerHTML = '<img alt="">';
+          el.appendChild(s); slots.push(s);
+          var r = document.createElement('div');
+          r.className = 'rate';
+          r.style.cssText = 'width:' + D + 'px;left:' + (cx - D / 2) + 'px;top:' + (cy + D / 2 + D * 0.07) + 'px;font-size:' + (D * 0.085) + 'px';
+          el.appendChild(r); rates.push(r);
+        }
+        el.style.setProperty('--r', D * 0.025 + 'px');
+        el.style.setProperty('--b', D * 0.012 + 'px');
+        if (HANDLE) {
+          var pl = document.createElement('div');
+          pl.className = 'plate';
+          var f = D * 0.045;
+          pl.style.cssText = 'bottom:' + (h * 0.06) + 'px;font-size:' + f + 'px;padding:' + f * 0.7 + 'px ' + f * 1.8 + 'px';
+          pl.innerHTML = '@' + esc(HANDLE.replace(/^@/, ''));
+          el.appendChild(pl);
+        }
+        if (films.length) fill(false);
+      }
+
+      // put films[start..start+2] into the three circles
+      function fill(animate) {
+        var set = [0, 1, 2].map(function (i) { return films[(start + i) % films.length]; });
+        var loaded = 0;
+        set.forEach(function (p, i) {
+          var img = new Image();
+          img.onload = img.onerror = function () {
+            if (++loaded < 3) return;                         // swap all three together
+            var swap = function () {
+              set.forEach(function (p2, j) {
+                slots[j].querySelector('img').src = p2.poster;
+                rates[j].innerHTML = SHOW_RATING ? starsHtml(p2) : '';
+                slots[j].classList.remove('fade'); rates[j].classList.remove('fade');
+              });
+            };
+            if (!animate) return swap();
+            slots.concat(rates).forEach(function (e) { e.classList.add('fade'); });
+            setTimeout(swap, 1200);
+          };
+          img.src = p.poster;
+        });
+        msg.style.display = 'none';
+      }
+
+      function load() {
+        return fetch(src + '?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { var l = normalize(d); if (l.length) films = SHUFFLE ? shuffle(l) : l; })
+          .catch(function (e) { console.error(e); });
+      }
+
+      document.body.classList.add('trio');
+      layout();
+      window.addEventListener('resize', layout);
+      load().then(function () {
+        if (!films.length) { msg.textContent = 'No posters yet'; return; }
+        fill(false);
+        setInterval(function () {
+          if (films.length > 3) { start = (start + 3) % films.length; fill(true); }
+        }, SECONDS * 1000);
+        setInterval(load, 60 * 60 * 1000);
+        setTimeout(function () { location.reload(); }, 24 * 60 * 60 * 1000);
+      });
+    }
+
+    if (q.get('view') === 'trio') {
+      startTrio();
+    } else if (q.get('view') === 'top4') {
+      document.body.classList.add('top4');
+      layoutBoard();
+      window.addEventListener('resize', layoutBoard);
+      loadBoard();
+      setInterval(loadBoard, 60 * 60 * 1000);
+      setTimeout(function () { location.reload(); }, 24 * 60 * 60 * 1000);
+    } else loadPosters().then(function () {
+      if (!posters.length) { msg.textContent = 'No posters yet'; }
+      showNext();
+      setInterval(showNext, SECONDS * 1000);
+      setInterval(loadPosters, 60 * 60 * 1000);          // pick up new favorites hourly
+      setTimeout(function () { location.reload(); }, 24 * 60 * 60 * 1000); // daily refresh, clears memory leaks
+    });
+  </script>
+</body>
+</html>
