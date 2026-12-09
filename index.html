@@ -153,7 +153,7 @@
     var q = new URLSearchParams(location.search);
     if (!q.get('view')) q.set('view', 'trio');   // PRODUCTION DEFAULT: three circles, horizontal
     var ROTATE  = parseInt(q.get('rotate') || (q.get('view') === 'trio' ? '0' : '90'), 10);
-    var SECONDS = Math.max(5, parseInt(q.get('seconds') || '30', 10));
+    var SECONDS = Math.max(5, parseInt(q.get('seconds') || '15', 10));
     var SHUFFLE = q.get('shuffle') === '1';
     var SHOW_TITLE  = q.get('title') === '1';
     var SHOW_RATING = q.get('rating') !== '0';
