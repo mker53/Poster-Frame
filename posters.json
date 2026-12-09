@@ -1,5 +1,14 @@
 [
   {
+    "title": "Elsinore",
+    "year": "2026",
+    "rating": 5.0,
+    "liked": true,
+    "rewatch": false,
+    "watched": "2026-12-08",
+    "poster": "https://a.ltrbxd.com/resized/film-poster/1/4/6/7/5/9/6/1467596-elsinore-0-1000-0-1500-crop.jpg"
+  },
+  {
     "title": "The Twilight Saga: New Moon",
     "year": "2009",
     "rating": 5.0,
@@ -79,14 +88,5 @@
     "rewatch": false,
     "watched": "2026-11-15",
     "poster": "https://a.ltrbxd.com/resized/film-poster/7/0/9/4/6/0/709460-wildwood-2026-0-1000-0-1500-crop.jpg"
-  },
-  {
-    "title": "Masterminds",
-    "year": "2016",
-    "rating": 3.0,
-    "liked": false,
-    "rewatch": false,
-    "watched": "2026-11-07",
-    "poster": "https://a.ltrbxd.com/resized/film-poster/1/5/1/7/9/6/151796-masterminds-0-1000-0-1500-crop.jpg"
   }
 ]
