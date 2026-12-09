@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 # ---------------- SETTINGS (edit these) ----------------
 USERNAME = "b_rosey_"                  # the part after letterboxd.com/
 MODE = "recent"                        # "recent" (latest watches + her ratings), "favorites" or "list"
-RECENT_COUNT = 10                      # recent mode: how many recent films to show
+RECENT_COUNT = 30                      # recent mode: how many recent films to show
 LIST_SLUG = "top-20"                   # only used in list mode: letterboxd.com/USERNAME/list/<this>/
 MAX_POSTERS = 50                       # safety cap for big lists
 # -------------------------------------------------------
